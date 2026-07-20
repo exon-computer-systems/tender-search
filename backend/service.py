@@ -36,7 +36,7 @@ CPV_CATEGORIES = {
     "90": "Waste & environmental", "92": "Recreation & culture", "98": "Other community services",
 }
 
-
+# This function is redundant as the BZP API always returns a list of dictionaries. A check is needed if other APIs used in the future return a different structure.
 def _as_list(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, dict)]
@@ -47,7 +47,7 @@ def _as_list(payload: Any) -> list[dict[str, Any]]:
                 return [item for item in value if isinstance(item, dict)]
     return []
 
-
+# Fix the logic so the function expects only one cpv code in the string received from a json and perhaps a description in polish located in the same string as cpv code (use regex capturing group for that). Next, use the matched patterns in such way that frontend shows them appropriately.
 def _cpv_codes(value: Any) -> list[str]:
     if value is None:
         return []
@@ -57,7 +57,7 @@ def _cpv_codes(value: Any) -> list[str]:
         text = str(value)
     return list(dict.fromkeys(re.findall(r"\b\d{8}(?:-\d)?\b", text)))
 
-
+# This function doesn't work well, as it searches for a URL beginning with http/https and some of the URLs in the BZP HTML body are relative paths. However, it is kept for now as it may find some direct URLs in the future.
 def _direct_url(body: Any) -> str | None:
     if not body:
         return None
@@ -68,10 +68,10 @@ def _direct_url(body: Any) -> str | None:
 
 def normalize_bzp(item: dict[str, Any]) -> TenderRecord:
     cpv_codes = _cpv_codes(item.get("cpvCode"))
-    identifier = item.get("objectId") or item.get("tenderId") or item.get("noticeNumber") or item.get("bzpNumber")
+    identifier = item.get("objectId") or item.get("tenderId") or item.get("noticeNumber") or item.get("bzpNumber") # Assign the value of identifier with a single field from fetched json.
     object_id = item.get("objectId")
     return TenderRecord(
-        source="BZP",
+        source="BZP", # This shouldn't be hardcoded if other sources are added in the future. 
         record_id=str(identifier or "unknown"),
         notice_type=item.get("noticeType"),
         title=item.get("orderObject"),
@@ -80,12 +80,12 @@ def normalize_bzp(item: dict[str, Any]) -> TenderRecord:
         contracting_authority_name=item.get("organizationName"),
         city=item.get("organizationCity"),
         voivodeship=item.get("organizationProvince"),
-        cpv_codes=cpv_codes,
+        cpv_codes=cpv_codes, # This needs to be changed so that it fits the fact that API returns only one cpv code per notice.
         industry_categories=list(dict.fromkeys(CPV_CATEGORIES.get(code[:2], "Other") for code in cpv_codes)),
         # The public board routes notice pages by BZP's objectId, not by notice number.
         notice_url=f"https://ezamowienia.gov.pl/mo-client-board/bzp/notice-details/id/{object_id}" if object_id else None,
         direct_url=_direct_url(item.get("htmlBody")),
-        estimated_value=item.get("estimatedValue") or item.get("orderValue"),
+        estimated_value=item.get("estimatedValue") or item.get("orderValue"), # There's no such field in the BZP API.
         raw_data=item,
     )
 
@@ -99,7 +99,6 @@ async def _get_with_retries(client: httpx.AsyncClient, url: str, params: dict[st
                 response.raise_for_status()
                 return response.json()
             retry_after = response.headers.get("Retry-After")
-            # Prefer explicit float parsing to accept more Retry-After formats
             try:
                 delay = float(retry_after) if retry_after is not None else None
             except (ValueError, TypeError):
@@ -127,13 +126,13 @@ async def fetch_bzp(date_from: str, date_to: str, notice_type: str, page_size: i
             results.extend(normalize_bzp(item) for item in page)
             if len(page) < page_size:
                 break
-            cursor = page[-1].get("searchAfter") or page[-1].get("objectId")
-            if not cursor:
+            cursor = page[-1].get("searchAfter") or page[-1].get("objectId") # remove searchAfter as BZP API does not support it
+            if not cursor: # this is redundant check, but just in case the last item does not have a cursor, we break to avoid infinite loop
                 break
             params["SearchAfter"] = cursor
     return results
 
-
+# TODO: Implement fetch_restricted_sources() to retrieve data from restricted sources if both USER_TOKEN and API_TOKEN are set. Currently, it returns an empty list.
 async def fetch_restricted_sources() -> list[TenderRecord]:
     """Reserved for read endpoints approved during formal integration.
 
@@ -165,7 +164,6 @@ def keep_active(records: Iterable[TenderRecord]) -> list[TenderRecord]:
             kept.append(record)
     return kept
 
-
 def deduplicate(records: Iterable[TenderRecord]) -> list[TenderRecord]:
     seen_ids: set[tuple[str, str]] = set()
     seen_titles: set[str] = set()
@@ -185,8 +183,8 @@ def deduplicate(records: Iterable[TenderRecord]) -> list[TenderRecord]:
 def statistics(records: Iterable[TenderRecord]) -> dict[str, Any]:
     records = list(records)
     sources = Counter(record.source for record in records)
-    categories = Counter(category for record in records for category in record.industry_categories)
-    return {"records": len(records), "by_source": dict(sources), "top_cpv_categories": dict(categories.most_common(10)), "direct_urls_found": sum(bool(record.direct_url) for record in records)}
+    categories = Counter(category for record in records for category in record.industry_categories) # each record has only one category, so this needs to be changed appropriately to that
+    return {"records": len(records), "by_source": dict(sources), "top_cpv_categories": dict(categories.most_common(10)), "direct_urls_found": sum(bool(record.direct_url) for record in records)} # consider changing top_cpv_categories to cpv_categories as filtering categories by top 10 can be done in frontend without losing any data
 
 
 def save_outputs(records: list[TenderRecord]) -> tuple[Path, Path]:
