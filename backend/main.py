@@ -35,30 +35,20 @@ async def fetch(request: FetchRequest) -> dict:
     save_outputs(records)
     return {"statistics": statistics(records), "records": records}
 
-# Investigate on how this function is used in the frontend, as I'm not sure how it is used cosnsidering appearance of the "q" parameter. 
+# This endpoint is never used by frontend because currently, filtering is done on the client-side. It will be used in the future instead of client-side filtering.
 @app.get("/api/tenders")
 def tenders(q: str = Query(default="")) -> list[TenderRecord]:
     term = q.casefold().strip()
     if not term:
         return records
-    return [record for record in records if term in " ".join(filter(None, [record.title, record.contracting_authority_name, record.city, " ".join(record.cpv_codes)])).casefold()] # Change '" ".join(record.cpv_codes)' so it fits the fact that API returns only one cpv code per notice.
+    return [record for record in records if term in " ".join(filter(None, [record.title, record.contracting_authority_name, record.city, record.cpv_code])).casefold()]
 
 
 @app.get("/api/statistics")
 def get_statistics() -> dict:
     return statistics(records)
 
-# Consider if this this function is desired.
-@app.get("/api/export/{format}")
-def export(format: str) -> FileResponse:
-    paths = save_outputs(records)
-    path = paths[0] if format == "json" else paths[1] if format == "csv" else None
-    if path is None:
-        raise HTTPException(status_code=404, detail="Supported formats: json, csv")
-    return FileResponse(path, filename=path.name)
-
 
 @app.get("/")
 def root() -> dict[str, str]:
     return {"message": "Tender Search API — visit the React app on http://localhost:5173"}
-

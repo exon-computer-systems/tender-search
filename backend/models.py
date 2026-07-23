@@ -15,8 +15,8 @@ class TenderRecord(BaseModel):
     contracting_authority_name: str | None = None
     city: str | None = None
     voivodeship: str | None = None
-    cpv_codes: list[str] = Field(default_factory=list)
-    industry_categories: list[str] = Field(default_factory=list)
+    cpv_code: str | None = None
+    cpv_description: str | None = None
     notice_url: str | None = None
     direct_url: str | None = None
     estimated_value: str | float | int | None = None
