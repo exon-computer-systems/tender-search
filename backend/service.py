@@ -46,12 +46,25 @@ def normalize_bzp(item: dict[str, Any]) -> TenderRecord:
     cpv_code, cpv_description = _parse_cpv(item.get("cpvCode"))
     identifier = item.get("objectId") or item.get("tenderId") or item.get("noticeNumber") or item.get("bzpNumber") # Assign the value of identifier with a single field from fetched json. <- Update: The current solution guards against that edge case without adding real complexity, so I'd leave it as is. I will delete this comment in the future.
     object_id = item.get("objectId")
+
+    title = item.get("orderObject")
+    publication_date = item.get("publicationDate")
+    has_fallbacks = False
+
+    if not title:
+        title = "[Brak tytułu]"
+        has_fallbacks = True
+
+    if not publication_date:
+        publication_date = "[Data niedostępna]"
+        has_fallbacks = True
+
     return TenderRecord(
         source="BZP", # This shouldn't be hardcoded if other sources are added in the future.
         record_id=str(identifier or "unknown"),
         notice_type=item.get("noticeType"),
-        title=item.get("orderObject"),
-        publication_date=item.get("publicationDate"),
+        title=title,
+        publication_date=publication_date,
         bid_submission_deadline=item.get("submittingOffersDate"),
         contracting_authority_name=item.get("organizationName"),
         city=item.get("organizationCity"),
@@ -60,6 +73,7 @@ def normalize_bzp(item: dict[str, Any]) -> TenderRecord:
         cpv_description=cpv_description,
         notice_url=f"https://ezamowienia.gov.pl/mo-client-board/bzp/notice-details/id/{object_id}" if object_id else None,
         direct_url=_direct_url(item.get("htmlBody")),
+        has_fallbacks=has_fallbacks,
         raw_data=item,
     )
 
@@ -137,7 +151,8 @@ def keep_active(records: Iterable[TenderRecord]) -> list[TenderRecord]:
     kept: list[TenderRecord] = []
     for record in records:
         deadline = _parse_date(record.bid_submission_deadline)
-        publication = _parse_date(record.publication_date)
+        is_fallback_pub_date = record.publication_date.startswith('[')
+        publication = _parse_date(record.publication_date) if not is_fallback_pub_date else None
         if (deadline and deadline >= now) or (not deadline and publication and publication <= now):
             kept.append(record)
     return kept

@@ -9,8 +9,8 @@ class TenderRecord(BaseModel):
     source: str
     record_id: str
     notice_type: str | None = None
-    title: str | None = None
-    publication_date: str | None = None
+    title: str
+    publication_date: str
     bid_submission_deadline: str | None = None
     contracting_authority_name: str | None = None
     city: str | None = None
@@ -20,6 +20,7 @@ class TenderRecord(BaseModel):
     notice_url: str | None = None
     direct_url: str | None = None
     estimated_value: str | float | int | None = None
+    has_fallbacks: bool = False
     raw_data: dict[str, Any] = Field(default_factory=dict)
 
 

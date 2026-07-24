@@ -2,12 +2,12 @@ import { SubmitEvent, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 
-// title, publication_date, and notice_url should be required. Fix this here and in the backend.
 type Tender = {
-  source: string; record_id: string; notice_type?: string; title?: string;
-  publication_date?: string; bid_submission_deadline?: string;
+  source: string; record_id: string; notice_type?: string; title: string;
+  publication_date: string; bid_submission_deadline?: string;
   contracting_authority_name?: string; city?: string; voivodeship?: string;
-  cpv_code?: string; cpv_description?: string; notice_url?: string; direct_url?: string
+  cpv_code?: string; cpv_description?: string; notice_url?: string; direct_url?: string;
+  has_fallbacks: boolean
 }
 const today = new Date().toISOString().slice(0, 10)
 const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)
@@ -36,11 +36,12 @@ function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Nie udało się połączyć z API') }
     finally { setLoading(false); setHasFetched(true) }
   }
+
   return <main>
     <header><h1>Wyszukiwarka przetargów</h1></header>
     <section className="controls"><form onSubmit={load}><label>Data publikacji od<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} required /></label><label>do<input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} required /></label><button disabled={loading}>{loading ? 'Pobieranie…' : 'Pobierz ogłoszenia BZP'}</button></form>{error && <p className="error">{error}</p>}</section>
     <section className="results"><div className="result-head"><div><p className="eyebrow">WYNIKI</p><h2>Liczba postępowań: {filtered.length}</h2></div><input className="search" placeholder="Szukaj po tytule, zamawiającym, mieście lub CPV…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-      {filtered.length === 0 ? <div className="empty">{hasFetched ? 'Brak ogłoszeń w wybranym zakresie dat.' : 'Wybierz zakres dat i pobierz ogłoszenia, aby rozpocząć.'}</div> : <div className="cards">{filtered.map(t => <article key={`${t.source}-${t.record_id}`}><div className="card-top"><span className="badge">{t.source}</span><span>{t.notice_type || 'Ogłoszenie'}</span></div><h3>{t.title || 'Postępowanie bez tytułu'}</h3><p className="authority">{t.contracting_authority_name || 'Brak danych o zamawiającym'}</p><dl><div><dt>Termin składania ofert</dt><dd>{t.bid_submission_deadline ? new Date(t.bid_submission_deadline).toLocaleString('pl-PL') : 'Brak danych'}</dd></div><div><dt>Lokalizacja</dt><dd>{[t.city, t.voivodeship].filter(Boolean).join(', ') || 'Brak danych'}</dd></div></dl>{(t.cpv_description || t.cpv_code) && <div className="cpv-section"><p>Kategoria / Kod CPV</p><div className="tags">{t.cpv_description && <span>{t.cpv_description}</span>}{t.cpv_code && <span>{t.cpv_code}</span>}</div></div>}<div className="links">{t.notice_url && <a href={t.notice_url} target="_blank" rel="noopener noreferrer">Ogłoszenie ↗</a>}{t.direct_url && <a href={t.direct_url} target="_blank" rel="noopener noreferrer">Postępowanie ↗</a>}</div></article>)}</div>}
+      {filtered.length === 0 ? <div className="empty">{hasFetched ? 'Brak ogłoszeń w wybranym zakresie dat.' : 'Wybierz zakres dat i pobierz ogłoszenia, aby rozpocząć.'}</div> : <div className="cards">{filtered.map(t => <article key={`${t.source}-${t.record_id}`} className={t.has_fallbacks ? 'has-fallbacks' : ''}><div className="card-top"><span className="badge">{t.source}</span><span>{t.notice_type || 'Ogłoszenie'}</span>{t.has_fallbacks && <span className="badge incomplete">Niekompletne dane</span>}</div><h3>{t.title}</h3><p className="authority">{t.contracting_authority_name || 'Brak danych o zamawiającym'}</p><dl><div><dt>Data publikacji</dt><dd className={t.publication_date.startsWith('[') ? 'fallback' : ''}>{t.publication_date}</dd></div><div><dt>Termin składania ofert</dt><dd>{t.bid_submission_deadline ? new Date(t.bid_submission_deadline).toLocaleString('pl-PL') : 'Brak danych'}</dd></div><div><dt>Lokalizacja</dt><dd>{[t.city, t.voivodeship].filter(Boolean).join(', ') || 'Brak danych'}</dd></div></dl>{(t.cpv_description || t.cpv_code) && <div className="cpv-section"><p>Kategoria / Kod CPV</p><div className="tags">{t.cpv_description && <span>{t.cpv_description}</span>}{t.cpv_code && <span>{t.cpv_code}</span>}</div></div>}<div className="links">{t.notice_url && <a href={t.notice_url} target="_blank" rel="noopener noreferrer">Ogłoszenie ↗</a>}{!t.notice_url && <span className="no-link">Link do ogłoszenia niedostępny</span>}{t.direct_url && <a href={t.direct_url} target="_blank" rel="noopener noreferrer">Postępowanie ↗</a>}{!t.direct_url && <span className="no-link">Link do postępowania niedostępny</span>}</div></article>)}</div>}
     </section>
   </main>
 }
