@@ -44,7 +44,7 @@ def _direct_url(body: Any) -> str | None:
 
 def normalize_bzp(item: dict[str, Any]) -> TenderRecord:
     cpv_code, cpv_description = _parse_cpv(item.get("cpvCode"))
-    identifier = item.get("objectId") or item.get("tenderId") or item.get("noticeNumber") or item.get("bzpNumber") # Assign the value of identifier with a single field from fetched json. <- Update: The current solution guards against that edge case without adding real complexity, so I'd leave it as is. I will delete this comment in the future.
+    identifier = item.get("objectId") or item.get("tenderId") or item.get("noticeNumber") or item.get("bzpNumber")
     object_id = item.get("objectId")
 
     title = item.get("orderObject")
