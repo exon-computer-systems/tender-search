@@ -35,7 +35,6 @@ async def fetch(request: FetchRequest) -> dict:
     save_outputs(records)
     return {"statistics": statistics(records), "records": records}
 
-# This endpoint is never used by frontend because currently, filtering is done on the client-side. It will be used in the future instead of client-side filtering.
 @app.get("/api/tenders")
 def tenders(q: str = Query(default="")) -> list[TenderRecord]:
     term = q.casefold().strip()
