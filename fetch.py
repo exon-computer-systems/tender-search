@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 
-from backend.service import deduplicate, fetch_bzp, keep_active, save_outputs, statistics
+from backend.service import LOG_PATH, deduplicate, fetch_bzp, keep_active, log_statistics, save_outputs
 
 
 def main() -> None:
@@ -18,8 +18,8 @@ def main() -> None:
     fetched = asyncio.run(fetch_bzp(args.date_from, args.date_to, args.notice_type, args.page_size))
     records = deduplicate(fetched if args.include_inactive else keep_active(fetched))
     json_path, csv_path = save_outputs(records)
-    print(statistics(records))
-    print(f"Saved {json_path} and {csv_path}")
+    print(log_statistics(records))
+    print(f"Saved {json_path} and {csv_path}; statistics appended to {LOG_PATH}")
 
 
 if __name__ == "__main__":
