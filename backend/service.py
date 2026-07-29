@@ -4,10 +4,12 @@ import asyncio
 import csv
 import html
 import json
+import logging
 import os
 import re
 from collections import Counter
 from datetime import UTC, datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -17,6 +19,7 @@ from .models import TenderRecord
 
 BZP_URL = os.getenv("BZP_BASE_URL", "https://ezamowienia.gov.pl/mo-board/api/v1/notice")
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "data"))
+LOG_PATH = Path(os.getenv("STATS_LOG_PATH", "logs/statistics.log"))
 RETRYABLE_CODES = {429, 500, 502, 503, 504}
 URL_PATTERN = re.compile(r"(?:https?://|www\.)[^\s\"'<>]+", re.I)
 CPV_PATTERN = re.compile(r"(\d{8}-\d)\s*(?:\(([^)]+)\))?")
@@ -178,6 +181,30 @@ def statistics(records: Iterable[TenderRecord]) -> dict[str, Any]:
     sources = Counter(record.source for record in records)
     categories = Counter(record.cpv_description for record in records if record.cpv_description)
     return {"records": len(records), "by_source": dict(sources), "top_cpv_categories": dict(categories.most_common(10)), "direct_urls_found": sum(bool(record.direct_url) for record in records)} # consider changing top_cpv_categories to cpv_categories as filtering categories by top 10 can be done in frontend without losing any data
+
+
+_stats_logger: logging.Logger | None = None
+
+
+def _get_stats_logger() -> logging.Logger:
+    global _stats_logger
+    if _stats_logger is None:
+        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        logger = logging.getLogger("tender_search.statistics")
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+        handler = RotatingFileHandler(LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+        logger.addHandler(handler)
+        _stats_logger = logger
+    return _stats_logger
+
+
+def log_statistics(records: Iterable[TenderRecord]) -> dict[str, Any]:
+    """Append one run's statistics to LOG_PATH as a timestamped JSON line and return them."""
+    stats = statistics(records)
+    _get_stats_logger().info(json.dumps(stats, ensure_ascii=False, sort_keys=True))
+    return stats
 
 
 def save_outputs(records: list[TenderRecord]) -> tuple[Path, Path]:

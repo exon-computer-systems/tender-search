@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from .models import FetchRequest, TenderRecord
-from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, save_outputs, statistics
+from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, log_statistics, save_outputs, statistics
 
 app = FastAPI(title="Tender Search API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
@@ -33,7 +33,7 @@ async def fetch(request: FetchRequest) -> dict:
         collected = keep_active(collected)
     records = deduplicate(collected)
     save_outputs(records)
-    return {"statistics": statistics(records), "records": records}
+    return {"statistics": log_statistics(records), "records": records}
 
 @app.get("/api/tenders")
 def tenders(q: str = Query(default="")) -> list[TenderRecord]:
