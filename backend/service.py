@@ -180,7 +180,13 @@ def statistics(records: Iterable[TenderRecord]) -> dict[str, Any]:
     records = list(records)
     sources = Counter(record.source for record in records)
     categories = Counter(record.cpv_description for record in records if record.cpv_description)
-    return {"records": len(records), "by_source": dict(sources), "top_cpv_categories": dict(categories.most_common(10)), "direct_urls_found": sum(bool(record.direct_url) for record in records)} # consider changing top_cpv_categories to cpv_categories as filtering categories by top 10 can be done in frontend without losing any data
+    return {
+        "records": len(records),
+        "by_source": dict(sources),
+        "cpv_categories": dict(categories.most_common()),
+        "top_cpv_categories": dict(categories.most_common(10)),
+        "direct_urls_found": sum(bool(record.direct_url) for record in records),
+    }
 
 
 _stats_logger: logging.Logger | None = None
