@@ -209,7 +209,7 @@ def _get_stats_logger() -> logging.Logger:
 def log_statistics(records: Iterable[TenderRecord]) -> dict[str, Any]:
     """Append one run's statistics to LOG_PATH as a timestamped JSON line and return them."""
     stats = statistics(records)
-    _get_stats_logger().info(json.dumps(stats, ensure_ascii=False, sort_keys=True))
+    _get_stats_logger().info(json.dumps(stats, ensure_ascii=False))
     return stats
 
 
