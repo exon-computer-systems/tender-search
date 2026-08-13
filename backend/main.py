@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 
+from . import db
 from .models import FetchRequest, TenderRecord
 from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, log_statistics, save_outputs, statistics
 
 app = FastAPI(title="Tender Search API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
-records: list[TenderRecord] = []
+db.init_db()
 
 # TODO: Secure the API endpoints with authentication and authorization mechanisms to prevent unauthorized access and ensure data privacy.
 
@@ -22,7 +20,6 @@ def health() -> dict[str, str]:
 
 @app.post("/api/fetch")
 async def fetch(request: FetchRequest) -> dict:
-    global records
     try:
         collected = await fetch_bzp(request.date_from, request.date_to, request.notice_type, request.page_size)
         if request.include_restricted_sources:
@@ -31,12 +28,14 @@ async def fetch(request: FetchRequest) -> dict:
         raise HTTPException(status_code=502, detail=f"BZP API request failed: {exc}") from exc # This is a too generic exception, as it doesn't tell if fetch_bzp() failed or fetch_restricted_sources() failed. But for now, we can keep it simple and just return a 502 error if either of them fails. In the future, we can improve this by returning a more specific error message based on which function failed.
     if request.active_only:
         collected = keep_active(collected)
-    records = deduplicate(collected)
+    db.upsert_records(deduplicate(collected))
+    records = keep_active(db.get_all_records())
     save_outputs(records)
     return {"statistics": log_statistics(records), "records": records}
 
 @app.get("/api/tenders")
 def tenders(q: str = Query(default="")) -> list[TenderRecord]:
+    records = keep_active(db.get_all_records())
     term = q.casefold().strip()
     if not term:
         return records
@@ -45,7 +44,7 @@ def tenders(q: str = Query(default="")) -> list[TenderRecord]:
 
 @app.get("/api/statistics")
 def get_statistics() -> dict:
-    return statistics(records)
+    return statistics(keep_active(db.get_all_records()))
 
 
 @app.get("/")
