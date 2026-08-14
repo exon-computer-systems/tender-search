@@ -38,6 +38,20 @@ CREATE TABLE IF NOT EXISTS tenders (
     first_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     UNIQUE(source, record_id)
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    expires_at TEXT NOT NULL
+);
 """
 
 _COLUMNS = [
@@ -62,7 +76,7 @@ def get_connection() -> Generator[sqlite3.Connection]:
 
 def init_db() -> None:
     with get_connection() as conn:
-        conn.execute(SCHEMA)
+        conn.executescript(SCHEMA)
 
 
 def _row_to_record(row: sqlite3.Row) -> TenderRecord:
@@ -109,3 +123,51 @@ def get_all_records() -> list[TenderRecord]:
     with get_connection() as conn:
         rows = conn.execute("SELECT * FROM tenders ORDER BY publication_date DESC").fetchall()
     return [_row_to_record(row) for row in rows]
+
+
+def create_user(email: str, password_hash: str) -> int:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "INSERT INTO users (email, password_hash) VALUES (?, ?)", (email, password_hash)
+        )
+
+        if cursor.lastrowid is None:
+            raise RuntimeError("Failed to create user: lastrowid is None")
+        
+        return cursor.lastrowid
+
+
+def get_user_by_email(email: str) -> sqlite3.Row | None:
+    with get_connection() as conn:
+        return conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+
+
+def get_user_by_id(user_id: int) -> sqlite3.Row | None:
+    with get_connection() as conn:
+        return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def create_session(token: str, user_id: int, expires_at: str) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",
+            (token, user_id, expires_at),
+        )
+
+
+def get_session_user(token: str) -> sqlite3.Row | None:
+    """Return the user row for a valid, non-expired session token."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT users.* FROM sessions
+            JOIN users ON users.id = sessions.user_id
+            WHERE sessions.token = ? AND sessions.expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+            """,
+            (token,),
+        ).fetchone()
+
+
+def delete_session(token: str) -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM sessions WHERE token = ?", (token,))

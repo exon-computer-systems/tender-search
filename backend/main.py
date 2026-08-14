@@ -1,21 +1,61 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import db
+from . import auth, db
+from .auth import LoginRequest, RegisterRequest, UserOut, get_current_user
 from .models import FetchRequest, TenderRecord
 from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, log_statistics, save_outputs, statistics
 
 app = FastAPI(title="Tender Search API", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    allow_credentials=True,
+)
 db.init_db()
 
-# TODO: Secure the API endpoints with authentication and authorization mechanisms to prevent unauthorized access and ensure data privacy.
+# TODO: Secure the /api/fetch, /api/tenders, and /api/statistics endpoints (currently open to anyone).
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/auth/register", response_model=UserOut, status_code=201)
+def register(request: RegisterRequest) -> UserOut:
+    if db.get_user_by_email(request.email) is not None:
+        raise HTTPException(status_code=409, detail="Ten adres e-mail jest już zarejestrowany.")
+    user_id = db.create_user(request.email, auth.hash_password(request.password))
+    return UserOut(id=user_id, email=request.email)
+
+
+@app.post("/api/auth/login", response_model=UserOut)
+def login(request: LoginRequest, response: Response) -> UserOut:
+    row = db.get_user_by_email(request.email)
+    if row is None:
+        raise HTTPException(status_code=401, detail="Nie znaleziono konta o podanym adresie e-mail.")
+    if not auth.verify_password(request.password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Nieprawidłowe hasło.")
+    token = auth.create_session_for_user(row["id"])
+    response.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax", max_age=int(auth.SESSION_TTL.total_seconds()))
+    return UserOut(id=row["id"], email=row["email"])
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, session_token: str | None = Cookie(default=None)) -> dict[str, str]:
+    if session_token:
+        db.delete_session(session_token)
+    response.delete_cookie(auth.SESSION_COOKIE)
+    return {"status": "ok"}
+
+
+@app.get("/api/auth/me", response_model=UserOut)
+def me(current_user: UserOut = Depends(get_current_user)) -> UserOut:
+    return current_user
 
 
 @app.post("/api/fetch")
