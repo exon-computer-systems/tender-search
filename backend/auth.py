@@ -16,19 +16,20 @@ SESSION_TTL = timedelta(days=7)
 _PBKDF2_ITERATIONS = 260_000
 
 
-class RegisterRequest(BaseModel):
-    email: str
-    password: str
-
-
 class LoginRequest(BaseModel):
     email: str
     password: str
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
 class UserOut(BaseModel):
     id: int
     email: str
+    must_change_password: bool = False
 
 
 def hash_password(password: str) -> str:
@@ -61,4 +62,4 @@ def get_current_user(session_token: str | None = Cookie(default=None)) -> UserOu
     row = db.get_session_user(session_token)
     if row is None:
         raise HTTPException(status_code=401, detail="Sesja nieprawidłowa lub wygasła.")
-    return UserOut(id=row["id"], email=row["email"])
+    return UserOut(id=row["id"], email=row["email"], must_change_password=bool(row["must_change_password"]))

@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -77,6 +79,16 @@ def get_connection() -> Generator[sqlite3.Connection]:
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        _migrate_users_table(conn)
+
+
+def _migrate_users_table(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after the initial users table for pre-existing databases."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    if "is_active" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+    if "must_change_password" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
 
 
 def _row_to_record(row: sqlite3.Row) -> TenderRecord:
@@ -125,26 +137,54 @@ def get_all_records() -> list[TenderRecord]:
     return [_row_to_record(row) for row in rows]
 
 
-def create_user(email: str, password_hash: str) -> int:
+def create_user(email: str, password_hash: str, must_change_password: bool = False) -> int:
     with get_connection() as conn:
         cursor = conn.execute(
-            "INSERT INTO users (email, password_hash) VALUES (?, ?)", (email, password_hash)
+            "INSERT INTO users (email, password_hash, must_change_password) VALUES (?, ?, ?)",
+            (email, password_hash, int(must_change_password)),
         )
 
         if cursor.lastrowid is None:
             raise RuntimeError("Failed to create user: lastrowid is None")
-        
+
         return cursor.lastrowid
 
 
-def get_user_by_email(email: str) -> sqlite3.Row | None:
+def get_user_by_email(email: str, *, active_only: bool = True) -> sqlite3.Row | None:
+    query = "SELECT * FROM users WHERE email = ?"
+    if active_only:
+        query += " AND is_active = 1"
     with get_connection() as conn:
-        return conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        return conn.execute(query, (email,)).fetchone()
 
 
 def get_user_by_id(user_id: int) -> sqlite3.Row | None:
     with get_connection() as conn:
-        return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return conn.execute("SELECT * FROM users WHERE id = ? AND is_active = 1", (user_id,)).fetchone()
+
+
+def list_users() -> list[sqlite3.Row]:
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT id, email, is_active, must_change_password, created_at FROM users ORDER BY email"
+        ).fetchall()
+
+
+def set_user_active(email: str, is_active: bool) -> bool:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "UPDATE users SET is_active = ? WHERE email = ?", (int(is_active), email)
+        )
+        return cursor.rowcount > 0
+
+
+def set_user_password(email: str, password_hash: str, must_change_password: bool) -> bool:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "UPDATE users SET password_hash = ?, must_change_password = ? WHERE email = ?",
+            (password_hash, int(must_change_password), email),
+        )
+        return cursor.rowcount > 0
 
 
 def create_session(token: str, user_id: int, expires_at: str) -> None:
@@ -163,6 +203,7 @@ def get_session_user(token: str) -> sqlite3.Row | None:
             SELECT users.* FROM sessions
             JOIN users ON users.id = sessions.user_id
             WHERE sessions.token = ? AND sessions.expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+              AND users.is_active = 1
             """,
             (token,),
         ).fetchone()

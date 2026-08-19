@@ -4,8 +4,20 @@
 * { box-sizing: border-box; }
 body { min-width: 320px; margin: 0; background: radial-gradient(circle at 8% -10%, #dcecff 0, transparent 27rem), radial-gradient(circle at 100% 0, #e7effa 0, transparent 26rem), #f5f7f5; }
 main { width: min(1220px, calc(100% - 48px)); margin: 0 auto; padding: 72px 0 96px; }
-header { position: relative; padding: 0 0 42px; border-bottom: 1px solid #d9e1dc; }
+header { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 0 0 42px; border-bottom: 1px solid #d9e1dc; }
 header::after { position: absolute; right: 0; bottom: -2px; width: 116px; height: 3px; border-radius: 999px; background: #2563eb; content: ''; }
+
+.auth-panel { flex-shrink: 0; font-size: .85rem; color: #34463b; }
+.auth-panel > span { display: flex; align-items: center; gap: 12px; }
+.auth-panel form { display: grid; gap: 8px; width: 220px; }
+.auth-panel input { min-height: 38px; }
+.auth-panel button { min-height: 38px; padding: 0 14px; }
+.auth-tabs { display: flex; gap: 6px; margin-bottom: 2px; }
+.auth-tabs button { flex: 1; min-height: 30px; border: 1px solid #d0dcd4; color: #5a6b80; background: #fff; box-shadow: none; font-size: .72rem; font-weight: 600; }
+.auth-tabs button.active { border-color: #2563eb; color: white; background: linear-gradient(135deg, #3b82f6, #2563eb); }
+.auth-panel .error { margin: 2px 0 0; font-size: .78rem; }
+
+@media (max-width: 650px) { header { flex-direction: column; } .auth-panel form { width: 100%; } }
 h1, h2, h3 { margin: 0; color: #14251e; }
 h1 { font: 800 clamp(2.6rem, 6vw, 5rem)/.98 'Manrope', sans-serif; letter-spacing: -.065em; }
 h2 { font: 700 clamp(1.35rem, 2vw, 1.7rem)/1.2 'Manrope', sans-serif; letter-spacing: -.035em; }

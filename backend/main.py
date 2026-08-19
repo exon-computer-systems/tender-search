@@ -4,7 +4,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import auth, db
-from .auth import LoginRequest, RegisterRequest, UserOut, get_current_user
+from .auth import ChangePasswordRequest, LoginRequest, UserOut, get_current_user
 from .models import FetchRequest, TenderRecord
 from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, log_statistics, save_outputs, statistics
 
@@ -18,19 +18,10 @@ app.add_middleware(
 )
 db.init_db()
 
-# TODO: Secure the /api/fetch, /api/tenders, and /api/statistics endpoints (currently open to anyone).
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.post("/api/auth/register", response_model=UserOut, status_code=201)
-def register(request: RegisterRequest) -> UserOut:
-    if db.get_user_by_email(request.email) is not None:
-        raise HTTPException(status_code=409, detail="Ten adres e-mail jest już zarejestrowany.")
-    user_id = db.create_user(request.email, auth.hash_password(request.password))
-    return UserOut(id=user_id, email=request.email)
 
 
 @app.post("/api/auth/login", response_model=UserOut)
@@ -42,7 +33,7 @@ def login(request: LoginRequest, response: Response) -> UserOut:
         raise HTTPException(status_code=401, detail="Nieprawidłowe hasło.")
     token = auth.create_session_for_user(row["id"])
     response.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax", max_age=int(auth.SESSION_TTL.total_seconds()))
-    return UserOut(id=row["id"], email=row["email"])
+    return UserOut(id=row["id"], email=row["email"], must_change_password=bool(row["must_change_password"]))
 
 
 @app.post("/api/auth/logout")
@@ -53,13 +44,22 @@ def logout(response: Response, session_token: str | None = Cookie(default=None))
     return {"status": "ok"}
 
 
+@app.post("/api/auth/change-password")
+def change_password(request: ChangePasswordRequest, current_user: UserOut = Depends(get_current_user)) -> dict[str, str]:
+    row = db.get_user_by_id(current_user.id)
+    if row is None or not auth.verify_password(request.current_password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Nieprawidłowe aktualne hasło.")
+    db.set_user_password(current_user.email, auth.hash_password(request.new_password), must_change_password=False)
+    return {"status": "ok"}
+
+
 @app.get("/api/auth/me", response_model=UserOut)
 def me(current_user: UserOut = Depends(get_current_user)) -> UserOut:
     return current_user
 
 
 @app.post("/api/fetch")
-async def fetch(request: FetchRequest) -> dict:
+async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_current_user)) -> dict:
     try:
         collected = await fetch_bzp(request.date_from, request.date_to, request.notice_type, request.page_size)
         if request.include_restricted_sources:
@@ -74,7 +74,7 @@ async def fetch(request: FetchRequest) -> dict:
     return {"statistics": log_statistics(records), "records": records}
 
 @app.get("/api/tenders")
-def tenders(q: str = Query(default="")) -> list[TenderRecord]:
+def tenders(q: str = Query(default=""), current_user: UserOut = Depends(get_current_user)) -> list[TenderRecord]:
     records = keep_active(db.get_all_records())
     term = q.casefold().strip()
     if not term:
@@ -83,7 +83,7 @@ def tenders(q: str = Query(default="")) -> list[TenderRecord]:
 
 
 @app.get("/api/statistics")
-def get_statistics() -> dict:
+def get_statistics(current_user: UserOut = Depends(get_current_user)) -> dict:
     return statistics(keep_active(db.get_all_records()))
 
 
