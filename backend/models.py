@@ -22,6 +22,7 @@ class TenderRecord(BaseModel):
     estimated_value: str | float | int | None = None
     has_fallbacks: bool = False
     raw_data: dict[str, Any] = Field(default_factory=dict)
+    is_new: bool = False
 
 
 class FetchRequest(BaseModel):

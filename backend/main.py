@@ -58,6 +58,15 @@ def me(current_user: UserOut = Depends(get_current_user)) -> UserOut:
     return current_user
 
 
+def _flag_and_mark_new(records: list[TenderRecord], user_id: int) -> list[TenderRecord]:
+    """Mark records this user hasn't viewed before as new, then record them as viewed."""
+    viewed = db.get_viewed_tenders(user_id)
+    for record in records:
+        record.is_new = (record.source, record.record_id) not in viewed
+    db.mark_tenders_viewed(user_id, records)
+    return records
+
+
 @app.post("/api/fetch")
 async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_current_user)) -> dict:
     try:
@@ -71,15 +80,16 @@ async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_curre
     db.upsert_records(deduplicate(collected))
     records = keep_active(db.get_all_records())
     save_outputs(records)
+    _flag_and_mark_new(records, current_user.id)
     return {"statistics": log_statistics(records), "records": records}
 
 @app.get("/api/tenders")
 def tenders(q: str = Query(default=""), current_user: UserOut = Depends(get_current_user)) -> list[TenderRecord]:
     records = keep_active(db.get_all_records())
     term = q.casefold().strip()
-    if not term:
-        return records
-    return [record for record in records if term in " ".join(filter(None, [record.title, record.contracting_authority_name, record.city, record.cpv_code])).casefold()]
+    if term:
+        records = [record for record in records if term in " ".join(filter(None, [record.title, record.contracting_authority_name, record.city, record.cpv_code])).casefold()]
+    return _flag_and_mark_new(records, current_user.id)
 
 
 @app.get("/api/statistics")

@@ -54,6 +54,14 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     expires_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS user_tender_views (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    viewed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    PRIMARY KEY (user_id, source, record_id)
+);
 """
 
 _COLUMNS = [
@@ -212,3 +220,26 @@ def get_session_user(token: str) -> sqlite3.Row | None:
 def delete_session(token: str) -> None:
     with get_connection() as conn:
         conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+
+def get_viewed_tenders(user_id: int) -> set[tuple[str, str]]:
+    """Return the set of (source, record_id) pairs this user has already viewed."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT source, record_id FROM user_tender_views WHERE user_id = ?",
+            (user_id,),
+        ).fetchall()
+    return {(row["source"], row["record_id"]) for row in rows}
+
+
+def mark_tenders_viewed(user_id: int, records: list[TenderRecord]) -> None:
+    """Record that this user has now viewed the given tenders."""
+    with get_connection() as conn:
+        conn.executemany(
+            """
+            INSERT INTO user_tender_views (user_id, source, record_id)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id, source, record_id) DO NOTHING
+            """,
+            [(user_id, record.source, record.record_id) for record in records],
+        )
