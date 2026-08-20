@@ -7,7 +7,7 @@ main { width: min(1220px, calc(100% - 48px)); margin: 0 auto; padding: 72px 0 96
 header { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 0 0 42px; border-bottom: 1px solid #d9e1dc; }
 header::after { position: absolute; right: 0; bottom: -2px; width: 116px; height: 3px; border-radius: 999px; background: #2563eb; content: ''; }
 
-.auth-panel { flex-shrink: 0; font-size: .85rem; color: #34463b; }
+.auth-panel { flex-shrink: 0; font-size: .85rem; color: #34463b; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .auth-panel > span { display: flex; align-items: center; gap: 12px; }
 .auth-panel form { display: grid; gap: 8px; width: 220px; }
 .auth-panel input { min-height: 38px; }
@@ -19,7 +19,7 @@ header::after { position: absolute; right: 0; bottom: -2px; width: 116px; height
 
 @media (max-width: 650px) { header { flex-direction: column; } .auth-panel form { width: 100%; } }
 h1, h2, h3 { margin: 0; color: #14251e; }
-h1 { font: 800 clamp(2.6rem, 6vw, 5rem)/.98 'Manrope', sans-serif; letter-spacing: -.065em; }
+h1 { font: 800 4rem/.98 'Manrope', sans-serif; letter-spacing: -.065em; }
 h2 { font: 700 clamp(1.35rem, 2vw, 1.7rem)/1.2 'Manrope', sans-serif; letter-spacing: -.035em; }
 .eyebrow { margin: 0 0 8px; font: 500 .69rem/1 'DM Mono', monospace; letter-spacing: .13em; color: #5e7394; }
 
