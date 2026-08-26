@@ -8,7 +8,6 @@ import logging
 import os
 import re
 from collections import Counter
-from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Iterable
@@ -126,26 +125,6 @@ async def fetch_bzp(date_from: str, date_to: str, notice_type: str, page_size: i
                 break
             params["SearchAfter"] = cursor
     return results
-
-def _parse_date(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def keep_active(records: Iterable[TenderRecord]) -> list[TenderRecord]:
-    now = datetime.now(UTC)
-    kept: list[TenderRecord] = []
-    for record in records:
-        deadline = _parse_date(record.bid_submission_deadline)
-        is_fallback_pub_date = record.publication_date.startswith('[')
-        publication = _parse_date(record.publication_date) if not is_fallback_pub_date else None
-        if (deadline and deadline >= now) or (not deadline and publication and publication <= now):
-            kept.append(record)
-    return kept
 
 def normalize_title(title: str | None) -> str:
     return re.sub(r"\s+", " ", (title or "").strip().casefold())
