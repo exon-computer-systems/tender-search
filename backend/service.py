@@ -147,13 +147,17 @@ def keep_active(records: Iterable[TenderRecord]) -> list[TenderRecord]:
             kept.append(record)
     return kept
 
-def deduplicate(records: Iterable[TenderRecord]) -> list[TenderRecord]:
+def normalize_title(title: str | None) -> str:
+    return re.sub(r"\s+", " ", (title or "").strip().casefold())
+
+
+def deduplicate(records: Iterable[TenderRecord], existing_titles: set[str] | None = None) -> list[TenderRecord]:
     seen_ids: set[tuple[str, str]] = set()
-    seen_titles: set[str] = set()
+    seen_titles: set[str] = set(existing_titles or ())
     output: list[TenderRecord] = []
     for record in records:
         key = (record.source, record.record_id)
-        title = re.sub(r"\s+", " ", (record.title or "").strip().casefold())
+        title = normalize_title(record.title)
         if key in seen_ids or (title and title in seen_titles):
             continue
         seen_ids.add(key)

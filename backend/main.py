@@ -75,7 +75,7 @@ async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_curre
         raise HTTPException(status_code=502, detail=f"BZP API request failed: {exc}") from exc
     if request.active_only:
         collected = keep_active(collected)
-    db.upsert_records(deduplicate(collected))
+    db.upsert_records(deduplicate(collected, existing_titles=db.get_all_titles()))
     records = keep_active(db.get_all_records())
     save_outputs(records)
     _flag_and_mark_new(records, current_user.id)

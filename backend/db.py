@@ -145,6 +145,15 @@ def get_all_records() -> list[TenderRecord]:
     return [_row_to_record(row) for row in rows]
 
 
+def get_all_titles() -> set[str]:
+    """Return the normalized titles of every stored tender, for cross-fetch dedup."""
+    from .service import normalize_title
+
+    with get_connection() as conn:
+        rows = conn.execute("SELECT title FROM tenders").fetchall()
+    return {title for row in rows if (title := normalize_title(row["title"]))}
+
+
 def create_user(email: str, password_hash: str, must_change_password: bool = False) -> int:
     with get_connection() as conn:
         cursor = conn.execute(
