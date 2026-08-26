@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import auth, db
 from .auth import ChangePasswordRequest, LoginRequest, UserOut, get_current_user
 from .models import FetchRequest, TenderRecord
-from .service import deduplicate, fetch_bzp, fetch_restricted_sources, keep_active, log_statistics, save_outputs, statistics
+from .service import deduplicate, fetch_bzp, keep_active, log_statistics, save_outputs, statistics
 
 app = FastAPI(title="Tender Search API", version="1.0.0")
 app.add_middleware(
@@ -71,10 +71,8 @@ def _flag_and_mark_new(records: list[TenderRecord], user_id: int) -> list[Tender
 async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_current_user)) -> dict:
     try:
         collected = await fetch_bzp(request.date_from, request.date_to, request.notice_type, request.page_size)
-        if request.include_restricted_sources:
-            collected.extend(await fetch_restricted_sources())
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"BZP API request failed: {exc}") from exc # This is a too generic exception, as it doesn't tell if fetch_bzp() failed or fetch_restricted_sources() failed. But for now, we can keep it simple and just return a 502 error if either of them fails. In the future, we can improve this by returning a more specific error message based on which function failed.
+        raise HTTPException(status_code=502, detail=f"BZP API request failed: {exc}") from exc
     if request.active_only:
         collected = keep_active(collected)
     db.upsert_records(deduplicate(collected))

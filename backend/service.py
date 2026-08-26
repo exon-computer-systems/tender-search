@@ -127,19 +127,6 @@ async def fetch_bzp(date_from: str, date_to: str, notice_type: str, page_size: i
             params["SearchAfter"] = cursor
     return results
 
-# TODO: Implement fetch_restricted_sources() to retrieve data from restricted sources if both USER_TOKEN and API_TOKEN are set. Currently, it returns an empty list.
-async def fetch_restricted_sources() -> list[TenderRecord]:
-    """Reserved for read endpoints approved during formal integration.
-
-    Supplied MO/PP specs primarily describe write/status APIs, so this function
-    deliberately does nothing unless a documented read endpoint and both tokens
-    are configured. It never submits notices, plans, reports, or CRD events.
-    """
-    if not (os.getenv("USER_TOKEN") and os.getenv("API_TOKEN")):
-        return []
-    return []
-
-
 def _parse_date(value: str | None) -> datetime | None:
     if not value:
         return None
