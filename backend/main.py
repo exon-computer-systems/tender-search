@@ -76,7 +76,7 @@ async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_curre
     if request.active_only:
         collected = keep_active(collected)
     db.upsert_records(deduplicate(collected, existing_titles=db.get_all_titles()))
-    records = keep_active(db.get_all_records())
+    records = keep_active(db.get_records_by_date_range(request.date_from, request.date_to))
     save_outputs(records)
     _flag_and_mark_new(records, current_user.id)
     return {"statistics": log_statistics(records), "records": records}
