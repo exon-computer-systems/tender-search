@@ -149,7 +149,7 @@ def get_records_by_date_range(date_from: str, date_to: str) -> list[TenderRecord
     with get_connection() as conn:
         rows = conn.execute(
             "SELECT * FROM tenders WHERE substr(publication_date, 1, 10) BETWEEN ? AND ? ORDER BY publication_date DESC",
-            (date_from, date_to),
+            (date_from[:10], date_to[:10]),
         ).fetchall()
     return [_row_to_record(row) for row in rows]
 
