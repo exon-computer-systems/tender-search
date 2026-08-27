@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import auth, db
 from .auth import ChangePasswordRequest, LoginRequest, UserOut, get_current_user
 from .models import FetchRequest, TenderRecord
-from .service import deduplicate, fetch_bzp, log_statistics, save_outputs, statistics
+from .service import deduplicate, fetch_bzp, keep_active, log_statistics, save_outputs, statistics
 
 app = FastAPI(title="Tender Search API", version="1.0.0")
 app.add_middleware(
@@ -73,15 +73,17 @@ async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_curre
         collected = await fetch_bzp(request.date_from, request.date_to, request.notice_type, request.page_size)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"BZP API request failed: {exc}") from exc
+    if request.active_only:
+        collected = keep_active(collected)
     db.upsert_records(deduplicate(collected, existing_titles=db.get_all_titles()))
-    records = db.get_records_by_date_range(request.date_from, request.date_to)
+    records = keep_active(db.get_records_by_date_range(request.date_from, request.date_to))
     save_outputs(records)
     _flag_and_mark_new(records, current_user.id)
     return {"statistics": log_statistics(records), "records": records}
 
 @app.get("/api/tenders")
 def tenders(q: str = Query(default=""), current_user: UserOut = Depends(get_current_user)) -> list[TenderRecord]:
-    records = db.get_all_records()
+    records = keep_active(db.get_all_records())
     term = q.casefold().strip()
     if term:
         records = [record for record in records if term in " ".join(filter(None, [record.title, record.contracting_authority_name, record.city, record.cpv_code])).casefold()]
@@ -90,7 +92,7 @@ def tenders(q: str = Query(default=""), current_user: UserOut = Depends(get_curr
 
 @app.get("/api/statistics")
 def get_statistics(current_user: UserOut = Depends(get_current_user)) -> dict:
-    return statistics(db.get_all_records())
+    return statistics(keep_active(db.get_all_records()))
 
 
 @app.get("/")

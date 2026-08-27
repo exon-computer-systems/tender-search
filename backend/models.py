@@ -30,3 +30,4 @@ class FetchRequest(BaseModel):
     date_to: str
     notice_type: str = "ContractNotice"
     page_size: int = Field(default=100, ge=1, le=500)
+    active_only: bool = True
