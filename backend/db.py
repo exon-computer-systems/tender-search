@@ -62,6 +62,15 @@ CREATE TABLE IF NOT EXISTS user_tender_views (
     viewed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     PRIMARY KEY (user_id, source, record_id)
 );
+
+CREATE TABLE IF NOT EXISTS tender_analysis (
+    source TEXT NOT NULL REFERECES tenders(source),
+    record_id TEXT NOT NULL REFERECES tenders(record_id),
+    score INTEGER NOT NULL,
+    justification TEXT NOT NULL,
+    analyzed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    PRIMARY KEY (source, record_id)
+);
 """
 
 _COLUMNS = [
@@ -261,3 +270,15 @@ def mark_tenders_viewed(user_id: int, records: list[TenderRecord]) -> None:
             """,
             [(user_id, record.source, record.record_id) for record in records],
         )
+
+def upsert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) -> None:
+    """Insert new results of tender analysis."""
+    with get_connection() as conn:
+        for result in results_of_tender_analysis:
+            conn.execute(
+                """
+                INSERT INTO tender_analysis (source, record_id, score, justification)
+                VALUES (?, ?, ?, ?)
+                """,
+                (result["source"], result["record_id"], result["score"], result["justification"]),
+            )

@@ -1,0 +1,60 @@
+import httpx
+from .service import fetch_bzp
+from .models import TenderRecord, FetchRequest
+import datetime as dt
+import asyncio
+from dotenv import load_dotenv
+from pathlib import Path
+
+script_dir = Path(__file__).parent
+project_root = script_dir.parent
+env_path = project_root / ".env"
+
+load_dotenv(env_path)
+
+company_profile_path = project_root / "company_profile.txt"
+
+
+def fetch_tenders_from_today() -> list[TenderRecord]:
+    """Fetch tenders from today from BZP."""
+    today = dt.datetime.now(dt.timezone.utc).date()
+    date_from = dt.datetime.combine(today, dt.time.min, tzinfo=dt.timezone.utc)
+    date_to = dt.datetime.combine(today, dt.time.max, tzinfo=dt.timezone.utc)
+    try:
+        bzp_records = asyncio.run(fetch_bzp(date_from.isoformat(), date_to.isoformat(), "ContractNotice", 100))
+    except Exception as e:
+        print(f"Error fetching tenders from today: {e}")
+        bzp_records = []
+    return bzp_records
+
+
+def analyze_tenders(tenders: list[TenderRecord], company_profile: str):
+    """Analyze tenders and store them in the database."""
+    from .ai.llm import analyze_tender
+    from .db import upsert_results_of_tender_analysis
+    analysis_results = []
+    for tender in tenders:
+        try:
+            analysis = analyze_tender(tender.title, company_profile)
+            analysis_results.append({tender.source, tender.record_id, analysis})
+        except Exception as e:
+            print(f"Error analyzing tender {tender.record_id}: {e}")
+    upsert_results_of_tender_analysis(analysis_results)
+    return analysis_results
+
+
+def send_emails():
+    """Send recommended tenders by AI to employees."""
+    pass
+
+
+def main():
+    with open(company_profile_path, 'r') as f:
+            company_profile = f.read()
+
+    tenders = fetch_tenders_from_today()
+    analysis_results = analyze_tenders(tenders, company_profile)
+
+
+if __name__ == "__main__":
+    main()

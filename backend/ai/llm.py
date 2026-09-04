@@ -1,0 +1,66 @@
+"""Ask an OpenAI model for an opinion on a public tender."""
+
+import os
+from typing import Any
+
+from openai import OpenAI
+
+from dotenv import load_dotenv
+from pathlib import Path
+
+script_dir = Path(__file__).parent
+project_root = script_dir.parent
+env_path = project_root / ".env"
+
+load_dotenv(env_path)
+
+MODEL = "gpt-5.6-luna"
+SYSTEM_PROMPT = """
+Analizujesz ogłoszenia o zamówieniach publicznych w sposób obiektywny. Porównaj 
+zamówienie z dostarczonym profilem firmy i przydziel wynik dopasowania od 0 do 100, 
+gdzie 0 oznacza brak dopasowania, a 100 oznacza doskonałe dopasowanie. Wyjaśnij 
+wynik w jednym zdaniu.
+
+Zawsze podawaj odpowiedź w formacie JSON w następującej strukturze:
+{
+    "score": "<liczba całkowita 0-100>",
+    "justification": "<jedno zdanie po polsku>"
+}
+"""
+
+
+def analyze_tender(
+	tender_title: str,
+	company_profile: str = "",
+	*,
+	model: str = MODEL,
+) -> str:
+	"""Return a concise, structured analysis of *tender* for a company profile.
+
+	The API key is read from the ``OPENAI_API_KEY`` environment variable.
+	"""
+	if not tender_title or not tender_title.strip():
+		raise ValueError("tender title must not be empty")
+
+	print(f"Analyzing tender: {tender_title}")
+	
+	client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+	response = client.chat.completions.create(
+		model=model,
+		messages=[
+			{
+				"role": "system",
+				"content": SYSTEM_PROMPT,
+			},
+			{
+				"role": "user",
+				"content": f"Company profile:\n{company_profile or '[not provided]'}\n\n"
+				f"Tender:\n{tender_title}",
+			},
+		],
+	)
+
+	content = response.choices[0].message.content
+	if not content:
+		raise RuntimeError("The model returned an empty response")
+	return content
