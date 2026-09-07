@@ -36,7 +36,11 @@ def analyze_tenders(tenders: list[TenderRecord], company_profile: str):
     for tender in tenders:
         try:
             analysis = analyze_tender(tender.title, company_profile)
-            analysis_results.append({tender.source, tender.record_id, analysis})
+            analysis_results.append({
+                "source": tender.source,
+                "record_id": tender.record_id,
+                "analysis": analysis,
+            })
         except Exception as e:
             print(f"Error analyzing tender {tender.record_id}: {e}")
     upsert_results_of_tender_analysis(analysis_results)
