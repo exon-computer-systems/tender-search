@@ -8,6 +8,8 @@ from openai import OpenAI
 from dotenv import load_dotenv
 from pathlib import Path
 
+import json
+
 script_dir = Path(__file__).parent
 project_root = script_dir.parent
 env_path = project_root / ".env"
@@ -63,4 +65,5 @@ def analyze_tender(
 	content = response.choices[0].message.content
 	if not content:
 		raise RuntimeError("The model returned an empty response")
+	content = json.loads(content)
 	return content
