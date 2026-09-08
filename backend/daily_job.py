@@ -22,6 +22,7 @@ def fetch_tenders_from_today() -> list[TenderRecord]:
     date_to = dt.datetime.combine(today, dt.time.max, tzinfo=dt.timezone.utc)
     try:
         bzp_records = asyncio.run(fetch_bzp(date_from.isoformat(), date_to.isoformat(), "ContractNotice", 100))
+        upsert_records(bzp_records)
     except Exception as e:
         print(f"Error fetching tenders from today: {e}")
         bzp_records = []
