@@ -273,17 +273,21 @@ def mark_tenders_viewed(user_id: int, records: list[TenderRecord]) -> None:
         )
 
 
-def upsert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) -> None:
-    """Insert new results of tender analysis."""
+def insert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) -> None:
+    skipped = []
     with get_connection() as conn:
         for result in results_of_tender_analysis:
-            conn.execute(
+            cursor = conn.execute(
                 """
-                INSERT INTO tender_analysis (source, record_id, score, justification)
+                INSERT OR IGNORE INTO tender_analysis (source, record_id, score, justification)
                 VALUES (?, ?, ?, ?)
                 """,
                 (result["source"], result["record_id"], result["analysis"]["score"], result["analysis"]["justification"]),
             )
+            if cursor.rowcount == 0:
+                skipped.append((result["source"], result["record_id"]))
+    if skipped:
+        print(f"Skipped {len(skipped)} existing analyses for the following records, as they already exist in the database: {skipped}")
 
 
 def get_analyzed_tender_keys() -> set[tuple[str, str]]:

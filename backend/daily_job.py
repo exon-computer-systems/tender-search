@@ -9,7 +9,7 @@ from .db import (
     get_analyzed_tender_keys,
     init_db,
     upsert_records,
-    upsert_results_of_tender_analysis,
+    insert_results_of_tender_analysis,
 )
 from .service import fetch_bzp
 
@@ -52,7 +52,7 @@ def analyze_tenders(tenders: list[TenderRecord], company_profile: str, samples_t
             })
         except Exception as e:
             print(f"Error analyzing tender {tender.record_id}: {e}")
-    upsert_results_of_tender_analysis(analysis_results)
+    insert_results_of_tender_analysis(analysis_results)
     return analysis_results
 
 
