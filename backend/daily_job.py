@@ -7,11 +7,17 @@ from pathlib import Path
 from .ai.llm import analyze_tender
 from .db import (
     get_analyzed_tender_keys,
+    get_record_by_source_and_record_id,
     init_db,
+    list_users,
     upsert_records,
     insert_results_of_tender_analysis,
 )
 from .service import fetch_bzp
+
+from email.message import EmailMessage
+import os
+import smtplib
 
 script_dir = Path(__file__).parent
 project_root = script_dir.parent
@@ -56,9 +62,62 @@ def analyze_tenders(tenders: list[TenderRecord], company_profile: str, samples_t
     return analysis_results
 
 
-def send_emails():
+def send_emails(analysis_results: list[dict], analysis_score_threshold: int) -> None:
     """Send recommended tenders by AI to employees."""
-    pass
+    data_to_be_sent = []
+    for result in analysis_results:
+        if result["analysis"]["score"] < analysis_score_threshold:
+            continue
+
+        try:
+            record = get_record_by_source_and_record_id(result["source"], result["record_id"])
+            if record is None:
+                raise Exception
+        except Exception as e:
+            print(f"Error retrieving record for {result['source']}/{result['record_id']}: no record of this id was found in the database")
+            continue
+
+        data_to_be_sent.append({
+            "tender_title": record.title,
+            "score": result["analysis"]["score"],
+            "justification": result["analysis"]["justification"],
+            "link_to_tender_notice_on_ezamowienia_platform": record.notice_url
+        })
+
+    if not data_to_be_sent:
+        print("No analyzed tenders achieved higher or equal score to the recommendation threshold's value, so no recommended tenders were sent.")
+        return
+
+    recipients = [user["email"] for user in list_users() if user["is_active"]]
+    if not recipients:
+        print("No active employees to send tender recommendations to.")
+        return
+
+    body_lines = ["Nowe zamówienia dopasowane do profilu firmy:\n"]
+    for item in data_to_be_sent:
+        body_lines.append(
+            f"- {item['tender_title']}\n"
+            f"  Uzasadnienie: {item['justification']}\n"
+            f"  Link: {item['link_to_tender_notice_on_ezamowienia_platform']}\n"
+        )
+    body = "\n".join(body_lines)
+
+    smtp_host = os.environ["SMTP_HOST"]
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_user = os.environ["SMTP_USER"]
+    smtp_password = os.environ["SMTP_PASSWORD"]
+    email_from = os.environ.get("EMAIL_FROM", smtp_user)
+
+    message = EmailMessage()
+    message["From"] = email_from
+    message["To"] = ", ".join(recipients)
+    message["Subject"] = "Rekomendowane zamówienia publiczne"
+    message.set_content(body)
+
+    with smtplib.SMTP(smtp_host, smtp_port) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(message)
 
 
 def main():
@@ -70,6 +129,9 @@ def main():
     tenders = fetch_tenders_from_today()
     samples_to_analyze = int(os.environ.get("SAMPLES_TO_ANALYZE", "50"))
     analysis_results = analyze_tenders(tenders, company_profile, samples_to_analyze)
+
+    analysis_score_threshold = int(os.environ.get("ANALYSIS_SCORE_THRESHOLD", "70"))
+    send_emails(analysis_results, analysis_score_threshold)
 
 
 if __name__ == "__main__":

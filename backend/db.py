@@ -295,3 +295,12 @@ def get_analyzed_tender_keys() -> set[tuple[str, str]]:
     with get_connection() as conn:
         rows = conn.execute("SELECT source, record_id FROM tender_analysis").fetchall()
     return {(row["source"], row["record_id"]) for row in rows}
+
+
+def get_record_by_source_and_record_id(source: str, record_id: str) -> TenderRecord | None:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM tenders WHERE source = ? AND record_id = ?",
+            (source, record_id),
+        ).fetchone()
+    return _row_to_record(row) if row else None
