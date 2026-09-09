@@ -68,7 +68,8 @@ def main():
         company_profile = f.read()
 
     tenders = fetch_tenders_from_today()
-    analysis_results = analyze_tenders(tenders, company_profile)
+    samples_to_analyze = int(os.environ.get("SAMPLES_TO_ANALYZE", "50"))
+    analysis_results = analyze_tenders(tenders, company_profile, samples_to_analyze)
 
 
 if __name__ == "__main__":
