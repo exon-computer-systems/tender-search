@@ -14,7 +14,8 @@ from typing import Generator
 
 from .models import TenderRecord
 
-DB_PATH = Path(os.getenv("DB_PATH", "data/tenders.db"))
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DB_PATH = Path(os.getenv("DB_PATH", PROJECT_ROOT / "data" / "tenders.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tenders (
