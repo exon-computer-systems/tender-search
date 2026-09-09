@@ -33,8 +33,7 @@ Zawsze podawaj odpowiedź w formacie JSON w następującej strukturze:
 
 def analyze_tender(
 	tender_title: str,
-	company_profile: str = "",
-	*,
+	company_profile: str,
 	model: str = MODEL,
 ) -> str:
 	"""Return a concise, structured analysis of *tender* for a company profile.
@@ -42,7 +41,10 @@ def analyze_tender(
 	The API key is read from the ``OPENAI_API_KEY`` environment variable.
 	"""
 	if not tender_title or not tender_title.strip():
-		raise ValueError("tender title must not be empty")
+		raise ValueError("Tender title must not be empty")
+
+	if not company_profile or not company_profile.strip():
+		raise ValueError("Company profile must not be empty")
 
 	print(f"Analyzing tender: {tender_title}")
 	
@@ -56,7 +58,7 @@ def analyze_tender(
 			},
 			{
 				"role": "user",
-				"content": f"Company profile:\n{company_profile or '[not provided]'}\n\n"
+				"content": f"Company profile:\n{company_profile}\n\n"
 				f"Tender:\n{tender_title}",
 			},
 		],
