@@ -1,7 +1,7 @@
 """Ask an OpenAI model for an opinion on a public tender."""
 
 import os
-from typing import Any
+from typing import TypedDict
 
 from openai import OpenAI
 
@@ -31,11 +31,33 @@ Zawsze podawaj odpowiedź w formacie JSON w następującej strukturze:
 """
 
 
+class TenderAnalysis(TypedDict):
+	score: int
+	justification: str
+
+
+def _parse_tender_analysis(content: str) -> TenderAnalysis:
+	data = json.loads(content)
+	if not isinstance(data, dict):
+		raise RuntimeError(f"Expected a JSON object, got {type(data).__name__}")
+
+	try:
+		score = int(data["score"])
+	except (KeyError, TypeError, ValueError) as exc:
+		raise RuntimeError(f"Invalid or missing 'score' in model response: {data!r}") from exc
+
+	justification = data.get("justification")
+	if not isinstance(justification, str) or not justification.strip():
+		raise RuntimeError(f"Invalid or missing 'justification' in model response: {data!r}")
+
+	return TenderAnalysis(score=score, justification=justification)
+
+
 def analyze_tender(
 	tender_title: str,
 	company_profile: str,
 	model: str = MODEL,
-) -> str:
+) -> TenderAnalysis:
 	"""Return a concise, structured analysis of *tender* for a company profile.
 
 	The API key is read from the ``OPENAI_API_KEY`` environment variable.
@@ -67,5 +89,4 @@ def analyze_tender(
 	content = response.choices[0].message.content
 	if not content:
 		raise RuntimeError("The model returned an empty response")
-	content = json.loads(content)
-	return content
+	return _parse_tender_analysis(content)
