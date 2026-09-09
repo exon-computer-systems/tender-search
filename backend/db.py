@@ -64,8 +64,8 @@ CREATE TABLE IF NOT EXISTS user_tender_views (
 );
 
 CREATE TABLE IF NOT EXISTS tender_analysis (
-    source TEXT NOT NULL REFERECES tenders(source),
-    record_id TEXT NOT NULL REFERECES tenders(record_id),
+    source TEXT NOT NULL REFERENCES tenders(source),
+    record_id TEXT NOT NULL REFERENCES tenders(record_id),
     score INTEGER NOT NULL,
     justification TEXT NOT NULL,
     analyzed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
@@ -271,6 +271,7 @@ def mark_tenders_viewed(user_id: int, records: list[TenderRecord]) -> None:
             [(user_id, record.source, record.record_id) for record in records],
         )
 
+
 def upsert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) -> None:
     """Insert new results of tender analysis."""
     with get_connection() as conn:
@@ -280,5 +281,12 @@ def upsert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) ->
                 INSERT INTO tender_analysis (source, record_id, score, justification)
                 VALUES (?, ?, ?, ?)
                 """,
-                (result["source"], result["record_id"], result["score"], result["justification"]),
+                (result["source"], result["record_id"], result["analysis"]["score"], result["analysis"]["justification"]),
             )
+
+
+def get_analyzed_tender_keys() -> set[tuple[str, str]]:
+    """Return the set of (source, record_id) pairs that already have a stored analysis."""
+    with get_connection() as conn:
+        rows = conn.execute("SELECT source, record_id FROM tender_analysis").fetchall()
+    return {(row["source"], row["record_id"]) for row in rows}

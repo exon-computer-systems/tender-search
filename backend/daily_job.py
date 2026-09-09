@@ -1,10 +1,17 @@
-import httpx
-from .service import fetch_bzp
-from .models import TenderRecord, FetchRequest
+from .models import TenderRecord
 import datetime as dt
 import asyncio
 from dotenv import load_dotenv
 from pathlib import Path
+
+from .ai.llm import analyze_tender
+from .db import (
+    get_analyzed_tender_keys,
+    init_db,
+    upsert_records,
+    upsert_results_of_tender_analysis,
+)
+from .service import fetch_bzp
 
 script_dir = Path(__file__).parent
 project_root = script_dir.parent
@@ -29,12 +36,13 @@ def fetch_tenders_from_today() -> list[TenderRecord]:
     return bzp_records
 
 
-def analyze_tenders(tenders: list[TenderRecord], company_profile: str):
-    """Analyze tenders and store them in the database."""
-    from .ai.llm import analyze_tender
-    from .db import upsert_results_of_tender_analysis
+def analyze_tenders(tenders: list[TenderRecord], company_profile: str, samples_to_analyze: int) -> list[dict]:
+    """Analyze tenders not yet analyzed, and store the results in the database."""
+    analyzed_keys = get_analyzed_tender_keys()
+    unanalyzed_tenders = [t for t in tenders if (t.source, t.record_id) not in analyzed_keys]
+
     analysis_results = []
-    for tender in tenders:
+    for tender in unanalyzed_tenders[:samples_to_analyze]:
         try:
             analysis = analyze_tender(tender.title, company_profile)
             analysis_results.append({
@@ -54,8 +62,10 @@ def send_emails():
 
 
 def main():
+    init_db()
+
     with open(company_profile_path, 'r') as f:
-            company_profile = f.read()
+        company_profile = f.read()
 
     tenders = fetch_tenders_from_today()
     analysis_results = analyze_tenders(tenders, company_profile)
