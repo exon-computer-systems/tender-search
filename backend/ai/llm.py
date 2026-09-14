@@ -38,13 +38,17 @@ class TenderAnalysis(TypedDict):
 	justification: str
 
 
+def _clamp_score(score: int) -> int:
+	return max(0, min(100, score))
+
+
 def _parse_tender_analysis(content: str) -> TenderAnalysis:
 	data = json.loads(content)
 	if not isinstance(data, dict):
 		raise RuntimeError(f"Expected a JSON object, got {type(data).__name__}")
 
 	try:
-		score = int(data["score"])
+		score = _clamp_score(int(data["score"]))
 	except (KeyError, TypeError, ValueError) as exc:
 		raise RuntimeError(f"Invalid or missing 'score' in model response: {data!r}") from exc
 
