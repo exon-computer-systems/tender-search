@@ -50,7 +50,7 @@ def analyze_tenders(tenders: list[TenderRecord], company_profile: str, samples_t
     analysis_results = []
     for tender in unanalyzed_tenders[:samples_to_analyze]:
         try:
-            analysis = analyze_tender(tender.title, company_profile)
+            analysis = analyze_tender(tender, company_profile)
             analysis_results.append({
                 "source": tender.source,
                 "record_id": tender.record_id,

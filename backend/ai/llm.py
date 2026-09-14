@@ -10,6 +10,8 @@ from pathlib import Path
 
 import json
 
+from ..models import TenderRecord
+
 script_dir = Path(__file__).parent
 project_root = script_dir.parent
 env_path = project_root / ".env"
@@ -54,7 +56,7 @@ def _parse_tender_analysis(content: str) -> TenderAnalysis:
 
 
 def analyze_tender(
-	tender_title: str,
+	tender: TenderRecord,
 	company_profile: str,
 	model: str = MODEL,
 ) -> TenderAnalysis:
@@ -62,14 +64,14 @@ def analyze_tender(
 
 	The API key is read from the ``OPENAI_API_KEY`` environment variable.
 	"""
-	if not tender_title or not tender_title.strip():
+	if not tender.title or not tender.title.strip():
 		raise ValueError("Tender title must not be empty")
 
 	if not company_profile or not company_profile.strip():
 		raise ValueError("Company profile must not be empty")
 
-	print(f"Analyzing tender: {tender_title}")
-	
+	print(f"Analyzing tender: {tender.title}")
+
 	client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 	response = client.chat.completions.create(
 		model=model,
