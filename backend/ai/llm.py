@@ -20,9 +20,9 @@ load_dotenv(env_path)
 
 MODEL = "gpt-5.6-luna"
 SYSTEM_PROMPT = """
-Analizujesz ogłoszenia o zamówieniach publicznych w sposób obiektywny. Porównaj 
-zamówienie z dostarczonym profilem firmy i przydziel wynik dopasowania od 0 do 100, 
-gdzie 0 oznacza brak dopasowania, a 100 oznacza doskonałe dopasowanie. Wyjaśnij 
+Analizujesz ogłoszenia o zamówieniach publicznych w sposób obiektywny. Porównaj
+zamówienie z dostarczonym profilem firmy i przydziel wynik dopasowania od 0 do 100,
+gdzie 0 oznacza brak dopasowania, a 100 oznacza doskonałe dopasowanie. Wyjaśnij
 wynik w jednym zdaniu.
 
 Zawsze podawaj odpowiedź w formacie JSON w następującej strukturze:
@@ -32,6 +32,8 @@ Zawsze podawaj odpowiedź w formacie JSON w następującej strukturze:
 }
 """
 
+MISSING_VALUE = "brak danych"
+
 
 class TenderAnalysis(TypedDict):
 	score: int
@@ -40,6 +42,16 @@ class TenderAnalysis(TypedDict):
 
 def _clamp_score(score: int) -> int:
 	return max(0, min(100, score))
+
+
+def _format_tender(tender: TenderRecord) -> str:
+	"""Render the tender fields the model is allowed to see, one per line."""
+	cpv = " ".join(part for part in (tender.cpv_code, tender.cpv_description) if part)
+	fields = (
+		("Tytuł", tender.title),
+		("CPV", cpv),
+	)
+	return "\n".join(f"{label}: {value.strip() if value and value.strip() else MISSING_VALUE}" for label, value in fields)
 
 
 def _parse_tender_analysis(content: str) -> TenderAnalysis:
@@ -86,8 +98,8 @@ def analyze_tender(
 			},
 			{
 				"role": "user",
-				"content": f"Company profile:\n{company_profile}\n\n"
-				f"Tender:\n{tender_title}",
+				"content": f"Profil firmy:\n{company_profile}\n\n"
+				f"Ogłoszenie:\n{_format_tender(tender)}",
 			},
 		],
 	)
