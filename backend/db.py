@@ -64,14 +64,6 @@ CREATE TABLE IF NOT EXISTS user_tender_views (
     PRIMARY KEY (user_id, source, record_id)
 );
 
-CREATE TABLE IF NOT EXISTS tender_analysis (
-    source TEXT NOT NULL REFERENCES tenders(source),
-    record_id TEXT NOT NULL REFERENCES tenders(record_id),
-    score INTEGER NOT NULL,
-    justification TEXT NOT NULL,
-    analyzed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    PRIMARY KEY (source, record_id)
-);
 """
 
 _COLUMNS = [
@@ -273,34 +265,3 @@ def mark_tenders_viewed(user_id: int, records: list[TenderRecord]) -> None:
         )
 
 
-def insert_results_of_tender_analysis(results_of_tender_analysis: list[dict]) -> None:
-    skipped = []
-    with get_connection() as conn:
-        for result in results_of_tender_analysis:
-            cursor = conn.execute(
-                """
-                INSERT OR IGNORE INTO tender_analysis (source, record_id, score, justification)
-                VALUES (?, ?, ?, ?)
-                """,
-                (result["source"], result["record_id"], result["analysis"]["score"], result["analysis"]["justification"]),
-            )
-            if cursor.rowcount == 0:
-                skipped.append((result["source"], result["record_id"]))
-    if skipped:
-        print(f"Skipped {len(skipped)} existing analyses for the following records, as they already exist in the database: {skipped}")
-
-
-def get_analyzed_tender_keys() -> set[tuple[str, str]]:
-    """Return the set of (source, record_id) pairs that already have a stored analysis."""
-    with get_connection() as conn:
-        rows = conn.execute("SELECT source, record_id FROM tender_analysis").fetchall()
-    return {(row["source"], row["record_id"]) for row in rows}
-
-
-def get_record_by_source_and_record_id(source: str, record_id: str) -> TenderRecord | None:
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM tenders WHERE source = ? AND record_id = ?",
-            (source, record_id),
-        ).fetchone()
-    return _row_to_record(row) if row else None
