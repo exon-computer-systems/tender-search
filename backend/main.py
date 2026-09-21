@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,10 +10,16 @@ from .auth import ChangePasswordRequest, LoginRequest, UserOut, get_current_user
 from .models import FetchRequest, TenderRecord
 from .service import deduplicate, fetch_bzp, keep_active, log_statistics, save_outputs, statistics
 
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+
 app = FastAPI(title="Tender Search API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
     allow_credentials=True,
@@ -80,6 +88,7 @@ async def fetch(request: FetchRequest, current_user: UserOut = Depends(get_curre
     save_outputs(records)
     _flag_and_mark_new(records, current_user.id)
     return {"statistics": log_statistics(records), "records": records}
+
 
 @app.get("/api/tenders")
 def tenders(q: str = Query(default=""), current_user: UserOut = Depends(get_current_user)) -> list[TenderRecord]:
