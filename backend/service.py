@@ -14,8 +14,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 import httpx
+from dotenv import load_dotenv
 
 from .models import TenderRecord
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 BZP_URL = os.getenv("BZP_BASE_URL", "https://ezamowienia.gov.pl/mo-board/api/v1/notice")
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "data"))
