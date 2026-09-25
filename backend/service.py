@@ -117,6 +117,7 @@ async def _get_with_retries(client: httpx.AsyncClient, url: str, params: dict[st
 async def fetch_bzp(date_from: str, date_to: str, notice_type: str, page_size: int) -> list[TenderRecord]:
     params: dict[str, Any] = {"NoticeType": notice_type, "PublicationDateFrom": date_from, "PublicationDateTo": date_to, "PageSize": page_size}
     results: list[TenderRecord] = []
+    visited_cursors: list[str] = []
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
         while True:
             payload = await _get_with_retries(client, BZP_URL, params)
@@ -127,6 +128,9 @@ async def fetch_bzp(date_from: str, date_to: str, notice_type: str, page_size: i
             cursor = page[-1].get("objectId")
             if not cursor:
                 break
+            if cursor in visited_cursors:
+                raise RuntimeError(f"BZP pagination cursor did not advance: objectId {cursor} was already visited")
+            visited_cursors.append(cursor)
             params["SearchAfter"] = cursor
     return results
 
